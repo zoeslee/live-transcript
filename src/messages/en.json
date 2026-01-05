@@ -1,0 +1,60 @@
+{
+  "app": {
+    "title": "Live Transcript",
+    "description": "Real-time audio recording and transcription"
+  },
+  "recording": {
+    "start": "Start Recording",
+    "stop": "Stop Recording",
+    "pause": "Pause",
+    "resume": "Resume",
+    "recording": "Recording",
+    "paused": "Paused",
+    "idle": "Ready",
+    "duration": "Duration"
+  },
+  "transcript": {
+    "title": "Transcript",
+    "empty": "Start recording to see the transcript here",
+    "speaker": "Speaker",
+    "listening": "Listening..."
+  },
+  "player": {
+    "title": "Audio Player",
+    "play": "Play",
+    "pause": "Pause",
+    "noRecording": "No recorded audio"
+  },
+  "export": {
+    "title": "Export",
+    "audio": "Download Audio",
+    "json": "Download JSON",
+    "txt": "Download Text"
+  },
+  "settings": {
+    "language": "Language",
+    "transcriptLanguage": "Transcription Language"
+  },
+  "session": {
+    "title": "Sessions",
+    "newSession": "New Session",
+    "search": "Search sessions...",
+    "noSessions": "No saved sessions",
+    "noResults": "No results found",
+    "sessionCount": "{count} sessions",
+    "rename": "Rename",
+    "delete": "Delete",
+    "export": "Export",
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirmDelete": "Delete session '{title}'?",
+    "storageWarning": "Storage space is running low. Please delete some sessions.",
+    "audioPrompt": {
+      "title": "Save Audio Recording",
+      "message": "Audio is not stored with sessions. Save now or it will be lost.",
+      "saveButton": "Save Audio",
+      "skipButton": "Skip",
+      "cancelButton": "Cancel"
+    }
+  }
+}

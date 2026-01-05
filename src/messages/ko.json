@@ -1,0 +1,60 @@
+{
+  "app": {
+    "title": "Live Transcript",
+    "description": "실시간 음성 녹음 및 트랜스크립션"
+  },
+  "recording": {
+    "start": "녹음 시작",
+    "stop": "녹음 중지",
+    "pause": "일시정지",
+    "resume": "재개",
+    "recording": "녹음 중",
+    "paused": "일시정지됨",
+    "idle": "대기 중",
+    "duration": "녹음 시간"
+  },
+  "transcript": {
+    "title": "트랜스크립트",
+    "empty": "녹음을 시작하면 텍스트가 여기에 표시됩니다",
+    "speaker": "화자",
+    "listening": "듣는 중..."
+  },
+  "player": {
+    "title": "오디오 재생",
+    "play": "재생",
+    "pause": "일시정지",
+    "noRecording": "녹음된 오디오가 없습니다"
+  },
+  "export": {
+    "title": "내보내기",
+    "audio": "오디오 다운로드",
+    "json": "JSON 다운로드",
+    "txt": "텍스트 다운로드"
+  },
+  "settings": {
+    "language": "언어",
+    "transcriptLanguage": "트랜스크립션 언어"
+  },
+  "session": {
+    "title": "세션",
+    "newSession": "새 세션",
+    "search": "세션 검색...",
+    "noSessions": "저장된 세션이 없습니다",
+    "noResults": "검색 결과가 없습니다",
+    "sessionCount": "{count}개의 세션",
+    "rename": "이름 변경",
+    "delete": "삭제",
+    "export": "내보내기",
+    "save": "저장",
+    "cancel": "취소",
+    "confirmDelete": "'{title}' 세션을 삭제하시겠습니까?",
+    "storageWarning": "저장 공간이 부족합니다. 일부 세션을 삭제해주세요.",
+    "audioPrompt": {
+      "title": "오디오 녹음 저장",
+      "message": "오디오는 세션에 저장되지 않습니다. 지금 저장하지 않으면 손실됩니다.",
+      "saveButton": "오디오 저장",
+      "skipButton": "건너뛰기",
+      "cancelButton": "취소"
+    }
+  }
+}
