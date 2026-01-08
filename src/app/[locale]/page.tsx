@@ -14,6 +14,7 @@ import { ExportPanel } from '@/components/ExportPanel';
 import { SessionSidebar } from '@/components/SessionSidebar';
 import { MobileMenuToggle } from '@/components/MobileMenuToggle';
 import { AudioSaveDialog } from '@/components/AudioSaveDialog';
+import Link from 'next/link';
 
 export default function Home() {
   const t = useTranslations('app');
@@ -222,6 +223,18 @@ export default function Home() {
                 </h1>
               </div>
               <div className="flex items-center gap-4">
+                {/* Navigation Tabs */}
+                <nav className="hidden sm:flex gap-2">
+                  <span className="px-4 py-2 rounded-lg text-sm font-medium bg-zinc-900 dark:bg-white text-white dark:text-zinc-900">
+                    Transcript
+                  </span>
+                  <Link
+                    href="/translate"
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    Translate
+                  </Link>
+                </nav>
                 {/* Language Select */}
                 <select
                   value={transcriptLanguage}

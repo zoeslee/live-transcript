@@ -5,6 +5,8 @@ export interface TranscriptSegment {
   text: string;
   isFinal: boolean;
   realTime?: string; // Actual clock time when this segment was recorded (HH:MM:SS)
+  detectedLanguage?: 'en' | 'ko' | string; // Detected language code
+  translatedText?: string; // Translated text
 }
 
 export interface TranscriptMetadata {
