@@ -6,7 +6,9 @@ import { useAudioRecorder } from '@/hooks/useAudioRecorder';
 import { useDeepgram } from '@/hooks/useDeepgram';
 import { useTranscript } from '@/hooks/useTranscript';
 import { useSessionManager } from '@/hooks/useSessionManager';
+import { useFirestoreSessions } from '@/hooks/useFirestoreSessions';
 import { useAudioSavePrompt } from '@/hooks/useAudioSavePrompt';
+import { useAuth } from '@/contexts/AuthContext';
 import { RecordingPanel } from '@/components/RecordingPanel';
 import { TranscriptView } from '@/components/TranscriptView';
 import { AudioPlayer } from '@/components/AudioPlayer';
@@ -14,6 +16,7 @@ import { ExportPanel } from '@/components/ExportPanel';
 import { SessionSidebar } from '@/components/SessionSidebar';
 import { MobileMenuToggle } from '@/components/MobileMenuToggle';
 import { AudioSaveDialog } from '@/components/AudioSaveDialog';
+import { UserMenu } from '@/components/UserMenu';
 import Link from 'next/link';
 
 export default function Home() {
@@ -21,6 +24,8 @@ export default function Home() {
   const [transcriptLanguage, setTranscriptLanguage] = useState('ko');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const audioPlayerRef = useRef<{ seekTo: (time: number) => void } | null>(null);
+
+  const { user } = useAuth();
 
   const {
     segments,
@@ -32,7 +37,12 @@ export default function Home() {
     getTranscriptData,
   } = useTranscript();
 
-  const sessionManager = useSessionManager();
+  // Use Firestore when logged in, localStorage when not
+  const localSessionManager = useSessionManager();
+  const firestoreSessionManager = useFirestoreSessions();
+
+  // Choose session manager based on auth state
+  const isLoggedIn = !!user;
   const audioSavePrompt = useAudioSavePrompt();
 
   const {
@@ -93,7 +103,11 @@ export default function Home() {
     setTimeout(() => {
       const transcriptData = getTranscriptData(duration);
       if (transcriptData.segments.length > 0) {
-        sessionManager.createNewSession(transcriptData, !!audioBlob);
+        if (isLoggedIn) {
+          firestoreSessionManager.createSession(transcriptData, !!audioBlob);
+        } else {
+          localSessionManager.createNewSession(transcriptData, !!audioBlob);
+        }
       }
     }, 500);
   };
@@ -124,43 +138,71 @@ export default function Home() {
       if (action === 'cancel') return;
     }
 
-    const session = sessionManager.loadSession(sessionId);
-    if (session) {
-      loadTranscriptData(session.transcriptData);
-      setIsSidebarOpen(false);
+    if (isLoggedIn) {
+      const session = firestoreSessionManager.loadSession(sessionId);
+      if (session) {
+        loadTranscriptData(session.transcriptData);
+        setIsSidebarOpen(false);
+      }
+    } else {
+      const session = localSessionManager.loadSession(sessionId);
+      if (session) {
+        loadTranscriptData(session.transcriptData);
+        setIsSidebarOpen(false);
+      }
     }
   };
 
   const handleRenameSession = (id: string, title: string) => {
-    sessionManager.renameSession(id, title);
+    if (isLoggedIn) {
+      firestoreSessionManager.renameSession(id, title);
+    } else {
+      localSessionManager.renameSession(id, title);
+    }
   };
 
   const handleExportSession = (id: string) => {
-    sessionManager.exportSession(id);
+    if (isLoggedIn) {
+      firestoreSessionManager.exportSession(id);
+    } else {
+      localSessionManager.exportSession(id);
+    }
   };
 
   const handleDeleteSession = async (id: string) => {
-    const session = sessionManager.allSessions.find((s) => s.id === id);
+    const currentSessionId = isLoggedIn
+      ? firestoreSessionManager.currentSessionId
+      : localSessionManager.currentSessionId;
 
     // If deleting current session and has audio, prompt
-    if (id === sessionManager.currentSessionId && audioBlob && status === 'stopped') {
+    if (id === currentSessionId && audioBlob && status === 'stopped') {
       const action = await audioSavePrompt.promptForAudioSave(audioBlob);
       if (action === 'cancel') return;
     }
 
-    sessionManager.deleteSession(id);
+    if (isLoggedIn) {
+      firestoreSessionManager.deleteSession(id);
+    } else {
+      localSessionManager.deleteSession(id);
+    }
 
     // Clear transcript if deleting current session
-    if (id === sessionManager.currentSessionId) {
+    if (id === currentSessionId) {
       clearTranscript();
     }
   };
 
   const transcriptData = getTranscriptData(duration);
 
-  const sessionMetadata = sessionManager.sessions.map((s) =>
-    sessionManager.getSessionMetadata(s)
-  );
+  // Get sessions based on auth state
+  const sessions = isLoggedIn ? firestoreSessionManager.sessions : localSessionManager.sessions;
+  const currentSessionId = isLoggedIn
+    ? firestoreSessionManager.currentSessionId
+    : localSessionManager.currentSessionId;
+
+  const sessionMetadata = isLoggedIn
+    ? firestoreSessionManager.sessions.map((s) => firestoreSessionManager.getSessionMetadata(s))
+    : localSessionManager.sessions.map((s) => localSessionManager.getSessionMetadata(s));
 
   return (
     <>
@@ -169,16 +211,16 @@ export default function Home() {
         <aside className="hidden md:block w-72 flex-shrink-0">
           <SessionSidebar
             sessions={sessionMetadata}
-            currentSessionId={sessionManager.currentSessionId}
-            searchQuery={sessionManager.searchQuery}
-            onSearchChange={sessionManager.setSearchQuery}
+            currentSessionId={currentSessionId}
+            searchQuery={localSessionManager.searchQuery}
+            onSearchChange={localSessionManager.setSearchQuery}
             onNewSession={handleNewSession}
             onLoadSession={handleLoadSession}
             onRenameSession={handleRenameSession}
             onExportSession={handleExportSession}
             onDeleteSession={handleDeleteSession}
-            storagePercentage={sessionManager.storageInfo.percentage}
-            isNearLimit={sessionManager.storageInfo.isNearLimit}
+            storagePercentage={isLoggedIn ? 0 : localSessionManager.storageInfo.percentage}
+            isNearLimit={isLoggedIn ? false : localSessionManager.storageInfo.isNearLimit}
           />
         </aside>
 
@@ -192,16 +234,16 @@ export default function Home() {
             <aside className="absolute left-0 top-0 bottom-0 w-80 bg-white dark:bg-zinc-900">
               <SessionSidebar
                 sessions={sessionMetadata}
-                currentSessionId={sessionManager.currentSessionId}
-                searchQuery={sessionManager.searchQuery}
-                onSearchChange={sessionManager.setSearchQuery}
+                currentSessionId={currentSessionId}
+                searchQuery={localSessionManager.searchQuery}
+                onSearchChange={localSessionManager.setSearchQuery}
                 onNewSession={handleNewSession}
                 onLoadSession={handleLoadSession}
                 onRenameSession={handleRenameSession}
                 onExportSession={handleExportSession}
                 onDeleteSession={handleDeleteSession}
-                storagePercentage={sessionManager.storageInfo.percentage}
-                isNearLimit={sessionManager.storageInfo.isNearLimit}
+                storagePercentage={isLoggedIn ? 0 : localSessionManager.storageInfo.percentage}
+                isNearLimit={isLoggedIn ? false : localSessionManager.storageInfo.isNearLimit}
                 onClose={() => setIsSidebarOpen(false)}
               />
             </aside>
@@ -216,7 +258,7 @@ export default function Home() {
               <div className="flex items-center gap-3">
                 <MobileMenuToggle
                   onClick={() => setIsSidebarOpen(true)}
-                  sessionCount={sessionManager.allSessions.length}
+                  sessionCount={sessions.length}
                 />
                 <h1 className="text-xl font-bold text-zinc-900 dark:text-white">
                   {t('title')}
@@ -229,7 +271,7 @@ export default function Home() {
                     Transcript
                   </span>
                   <Link
-                    href="/translate"
+                    href="/ko/translate"
                     className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                   >
                     Translate
@@ -247,6 +289,8 @@ export default function Home() {
                   <option value="ja">日本語</option>
                   <option value="zh">中文</option>
                 </select>
+                {/* User Menu */}
+                <UserMenu />
               </div>
             </div>
           </header>

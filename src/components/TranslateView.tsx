@@ -93,13 +93,34 @@ function SegmentRow({ segment, isInterim = false }: SegmentRowProps) {
   const isEnglishOriginal = !isKorean;
   const isKoreanOriginal = isKorean;
 
+  // Speaker color based on speaker number
+  const speakerColors: Record<string, string> = {
+    'Speaker 1': 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
+    'Speaker 2': 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
+    'Speaker 3': 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300',
+    'Speaker 4': 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300',
+  };
+  const speakerColor = speakerColors[segment.speaker] || 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+
   return (
     <div className={`flex ${isInterim ? 'opacity-60' : ''}`}>
       {/* English column */}
       <div className="flex-1 px-4 py-3 border-r border-zinc-100 dark:border-zinc-800">
         {segment.realTime && isEnglishOriginal && (
-          <div className="text-xs text-zinc-400 dark:text-zinc-500 mb-1 font-mono">
-            {segment.realTime}
+          <div className="flex items-center gap-2 mb-1">
+            <span className={`text-xs px-2 py-0.5 rounded-full ${speakerColor}`}>
+              {segment.speaker}
+            </span>
+            <span className="text-xs text-zinc-400 dark:text-zinc-500 font-mono">
+              {segment.realTime}
+            </span>
+          </div>
+        )}
+        {!isEnglishOriginal && segment.realTime && isKoreanOriginal && (
+          <div className="flex items-center gap-2 mb-1">
+            <span className={`text-xs px-2 py-0.5 rounded-full ${speakerColor}`}>
+              {segment.speaker}
+            </span>
           </div>
         )}
         <p
@@ -114,8 +135,20 @@ function SegmentRow({ segment, isInterim = false }: SegmentRowProps) {
       {/* Korean column */}
       <div className="flex-1 px-4 py-3">
         {segment.realTime && isKoreanOriginal && (
-          <div className="text-xs text-zinc-400 dark:text-zinc-500 mb-1 font-mono">
-            {segment.realTime}
+          <div className="flex items-center gap-2 mb-1">
+            <span className={`text-xs px-2 py-0.5 rounded-full ${speakerColor}`}>
+              {segment.speaker}
+            </span>
+            <span className="text-xs text-zinc-400 dark:text-zinc-500 font-mono">
+              {segment.realTime}
+            </span>
+          </div>
+        )}
+        {!isKoreanOriginal && segment.realTime && isEnglishOriginal && (
+          <div className="flex items-center gap-2 mb-1">
+            <span className={`text-xs px-2 py-0.5 rounded-full ${speakerColor}`}>
+              {segment.speaker}
+            </span>
           </div>
         )}
         <p

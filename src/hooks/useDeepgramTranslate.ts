@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { TranscriptSegment } from '@/types/transcript';
 
 interface UseDeepgramTranslateOptions {
+  language?: 'ko' | 'en';
   onTranscript?: (segment: TranscriptSegment) => void;
   onError?: (error: Error) => void;
 }
@@ -45,7 +46,7 @@ interface DeepgramMultiLangResponse {
 }
 
 export function useDeepgramTranslate(options: UseDeepgramTranslateOptions = {}): UseDeepgramTranslateReturn {
-  const { onTranscript, onError } = options;
+  const { language = 'ko', onTranscript, onError } = options;
 
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
@@ -81,11 +82,10 @@ export function useDeepgramTranslate(options: UseDeepgramTranslateOptions = {}):
       }
       const { key } = await response.json();
 
-      // Use multi-language mode for English and Korean
+      // Use nova-2 with specified language
       const params = new URLSearchParams({
         model: 'nova-2',
-        language: 'multi',
-        detect_language: 'true',
+        language: language,
         smart_format: 'true',
         diarize: 'true',
         punctuate: 'true',
@@ -193,7 +193,7 @@ export function useDeepgramTranslate(options: UseDeepgramTranslateOptions = {}):
       onError?.(error instanceof Error ? error : new Error('Connection failed'));
       throw error;
     }
-  }, [isConnected, isConnecting, onTranscript, onError, startKeepAlive, stopKeepAlive]);
+  }, [isConnected, isConnecting, language, onTranscript, onError, startKeepAlive, stopKeepAlive]);
 
   const disconnect = useCallback(() => {
     if (wsRef.current) {

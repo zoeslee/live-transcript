@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
-import { useDeepgramTranslate } from '@/hooks/useDeepgramTranslate';
+import { useDeepgramDual } from '@/hooks/useDeepgramDual';
 import { useTranslation } from '@/hooks/useTranslation';
 import { RecordingPanel } from '@/components/RecordingPanel';
 import { TranslateView } from '@/components/TranslateView';
@@ -11,7 +10,6 @@ import { TranscriptSegment } from '@/types/transcript';
 import Link from 'next/link';
 
 export default function TranslatePage() {
-  const router = useRouter();
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [interimSegment, setInterimSegment] = useState<TranscriptSegment | null>(null);
   const [recordingDate, setRecordingDate] = useState<string | null>(null);
@@ -75,7 +73,7 @@ export default function TranslatePage() {
     connect,
     disconnect,
     sendAudio,
-  } = useDeepgramTranslate({
+  } = useDeepgramDual({
     onTranscript: handleTranscript,
     onError: (error) => console.error('Deepgram error:', error),
   });
@@ -130,7 +128,7 @@ export default function TranslatePage() {
           {/* Navigation Tabs */}
           <nav className="flex gap-2">
             <Link
-              href="/"
+              href="/ko"
               className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               Transcript
@@ -172,7 +170,7 @@ export default function TranslatePage() {
               사용 방법 / How to use
             </h3>
             <ul className="list-disc list-inside space-y-1">
-              <li>영어와 한국어를 자동으로 감지합니다 / Automatically detects English and Korean</li>
+              <li>영어와 한국어를 자동으로 인식합니다 / Automatically detects English and Korean</li>
               <li>왼쪽은 영어, 오른쪽은 한국어로 표시됩니다 / English on left, Korean on right</li>
               <li>굵은 글씨는 원본, 일반 글씨는 번역입니다 / Bold = original, regular = translation</li>
             </ul>
