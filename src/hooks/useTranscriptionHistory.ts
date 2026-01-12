@@ -52,34 +52,39 @@ export function useTranscriptionHistory(userId: string | null) {
       return;
     }
 
-    const now = new Date();
+    // Simple query - just filter by userId, sort and filter expiry client-side
     const q = query(
       collection(db, COLLECTION_NAME),
-      where('userId', '==', userId),
-      where('expiresAt', '>', Timestamp.fromDate(now)),
-      orderBy('expiresAt', 'desc'),
-      orderBy('createdAt', 'desc')
+      where('userId', '==', userId)
     );
 
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
+        const now = new Date();
         const transcriptions: TranscriptionRecord[] = [];
-        snapshot.forEach((doc) => {
-          const data = doc.data();
-          transcriptions.push({
-            id: doc.id,
-            userId: data.userId,
-            fileName: data.fileName,
-            language: data.language,
-            segments: data.segments,
-            duration: data.duration,
-            speakers: data.speakers,
-            createdAt: data.createdAt.toDate(),
-            expiresAt: data.expiresAt.toDate(),
-          });
+
+        snapshot.forEach((docSnapshot) => {
+          const data = docSnapshot.data();
+          const expiresAt = data.expiresAt.toDate();
+
+          // Filter out expired records client-side
+          if (expiresAt > now) {
+            transcriptions.push({
+              id: docSnapshot.id,
+              userId: data.userId,
+              fileName: data.fileName,
+              language: data.language,
+              segments: data.segments,
+              duration: data.duration,
+              speakers: data.speakers,
+              createdAt: data.createdAt.toDate(),
+              expiresAt,
+            });
+          }
         });
-        // Sort by createdAt descending
+
+        // Sort by createdAt descending (newest first)
         transcriptions.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         setRecords(transcriptions);
         setLoading(false);
