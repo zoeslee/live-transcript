@@ -1,6 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
+const MAX_SEGMENT_DURATION = 180; // 3 minutes in seconds
+
+interface Segment {
+  speaker: string;
+  start: number;
+  end: number;
+  text: string;
+  confidence?: number;
+  isFinal: boolean;
+}
+
+// Merge consecutive segments from the same speaker (max 3 minutes per segment)
+function mergeSegments(segments: Segment[]): Segment[] {
+  if (segments.length === 0) return [];
+
+  const merged: Segment[] = [];
+  let current: Segment | null = null;
+
+  for (const segment of segments) {
+    if (!current) {
+      current = { ...segment };
+      continue;
+    }
+
+    const sameSpeaker = current.speaker === segment.speaker;
+    const withinTimeLimit = (segment.end - current.start) <= MAX_SEGMENT_DURATION;
+
+    if (sameSpeaker && withinTimeLimit) {
+      // Merge: append text and extend end time
+      current.text += ' ' + segment.text;
+      current.end = segment.end;
+    } else {
+      // Different speaker or exceeded time limit - save current and start new
+      merged.push(current);
+      current = { ...segment };
+    }
+  }
+
+  // Don't forget the last segment
+  if (current) {
+    merged.push(current);
+  }
+
+  return merged;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -114,8 +159,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Merge consecutive segments from the same speaker (max 3 minutes)
+    const mergedSegments = mergeSegments(segments);
+
     return NextResponse.json({
-      segments,
+      segments: mergedSegments,
       metadata: {
         duration: result.metadata?.duration || 0,
         channels: result.metadata?.channels || 1,
