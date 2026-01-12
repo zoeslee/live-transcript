@@ -136,6 +136,12 @@ export default function TranslatePage() {
             <span className="px-4 py-2 rounded-lg text-sm font-medium bg-zinc-900 dark:bg-white text-white dark:text-zinc-900">
               Translate
             </span>
+            <Link
+              href="/ko/upload"
+              className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              Upload
+            </Link>
           </nav>
         </div>
       </header>
