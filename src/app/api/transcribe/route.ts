@@ -4,7 +4,7 @@ const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
 
 export async function POST(request: NextRequest) {
   try {
-    const { audioUrl, detectLanguage = true } = await request.json();
+    const { audioUrl, language } = await request.json();
 
     if (!audioUrl) {
       return NextResponse.json(
@@ -30,8 +30,10 @@ export async function POST(request: NextRequest) {
       utterances: 'true',
     });
 
-    // Add language detection or specific languages
-    if (detectLanguage) {
+    // Add language parameter
+    if (language) {
+      params.append('language', language);
+    } else {
       params.append('detect_language', 'true');
     }
 

@@ -4,34 +4,26 @@ import { useState, useCallback, useRef } from 'react';
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTranslation } from '@/hooks/useTranslation';
-import { TranscriptSegment } from '@/types/transcript';
+import { TranscriptSegment, TranscriptData } from '@/types/transcript';
 import { UserMenu } from '@/components/UserMenu';
+import { TranscriptView } from '@/components/TranscriptView';
+import { ExportPanel } from '@/components/ExportPanel';
 import Link from 'next/link';
 
-type UploadStatus = 'idle' | 'uploading' | 'transcribing' | 'translating' | 'complete' | 'error';
-
-interface TranscriptResult {
-  segments: TranscriptSegment[];
-  metadata: {
-    duration: number;
-    channels: number;
-    detectedLanguage: string;
-    model: string;
-  };
-}
+type UploadStatus = 'idle' | 'uploading' | 'transcribing' | 'complete' | 'error';
 
 export default function UploadPage() {
   const { user } = useAuth();
-  const { detectAndTranslate } = useTranslation();
 
   const [status, setStatus] = useState<UploadStatus>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [transcribeProgress, setTranscribeProgress] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<TranscriptResult | null>(null);
-  const [translatedSegments, setTranslatedSegments] = useState<TranscriptSegment[]>([]);
+  const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [language, setLanguage] = useState('ko');
+  const [recordingDate, setRecordingDate] = useState<string | null>(null);
+  const [duration, setDuration] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const storageRefPath = useRef<string | null>(null);
@@ -41,8 +33,7 @@ export default function UploadPage() {
     if (file) {
       setSelectedFile(file);
       setError(null);
-      setResult(null);
-      setTranslatedSegments([]);
+      setSegments([]);
     }
   }, []);
 
@@ -62,8 +53,7 @@ export default function UploadPage() {
 
       setSelectedFile(file);
       setError(null);
-      setResult(null);
-      setTranslatedSegments([]);
+      setSegments([]);
     }
   }, []);
 
@@ -83,30 +73,6 @@ export default function UploadPage() {
       storageRefPath.current = null;
     }
   }, []);
-
-  const translateSegments = useCallback(async (segments: TranscriptSegment[]) => {
-    setStatus('translating');
-    const translated: TranscriptSegment[] = [];
-
-    for (let i = 0; i < segments.length; i++) {
-      setTranscribeProgress(`번역 중... (${i + 1}/${segments.length})`);
-
-      try {
-        const result = await detectAndTranslate(segments[i].text);
-        translated.push({
-          ...segments[i],
-          detectedLanguage: result.detectedSourceLanguage as 'en' | 'ko',
-          translatedText: result.translatedText,
-        });
-      } catch (err) {
-        // On error, just add without translation
-        translated.push(segments[i]);
-      }
-    }
-
-    setTranslatedSegments(translated);
-    return translated;
-  }, [detectAndTranslate]);
 
   const handleUpload = useCallback(async () => {
     if (!selectedFile) return;
@@ -155,7 +121,7 @@ export default function UploadPage() {
       const response = await fetch('/api/transcribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audioUrl: downloadUrl }),
+        body: JSON.stringify({ audioUrl: downloadUrl, language }),
       });
 
       if (!response.ok) {
@@ -163,14 +129,19 @@ export default function UploadPage() {
         throw new Error(err.error || 'Transcription failed');
       }
 
-      const transcriptResult: TranscriptResult = await response.json();
-      setResult(transcriptResult);
+      const transcriptResult = await response.json();
 
-      // Translate segments
-      if (transcriptResult.segments.length > 0) {
-        await translateSegments(transcriptResult.segments);
-      }
-
+      // Set recording date
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'long',
+      });
+      setRecordingDate(dateStr);
+      setDuration(transcriptResult.metadata?.duration || 0);
+      setSegments(transcriptResult.segments);
       setStatus('complete');
       setTranscribeProgress('');
 
@@ -183,7 +154,7 @@ export default function UploadPage() {
       setStatus('error');
       await cleanupStorage();
     }
-  }, [selectedFile, user, cleanupStorage, translateSegments]);
+  }, [selectedFile, user, language, cleanupStorage]);
 
   const handleReset = useCallback(() => {
     setSelectedFile(null);
@@ -191,24 +162,32 @@ export default function UploadPage() {
     setUploadProgress(0);
     setTranscribeProgress('');
     setError(null);
-    setResult(null);
-    setTranslatedSegments([]);
+    setSegments([]);
+    setRecordingDate(null);
+    setDuration(0);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   }, []);
-
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
 
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024 * 1024) {
       return `${(bytes / 1024).toFixed(1)} KB`;
     }
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  // Get unique speakers from segments
+  const speakers = [...new Set(segments.map(s => s.speaker))];
+
+  const transcriptData: TranscriptData = {
+    metadata: {
+      created_at: new Date().toISOString(),
+      duration,
+      speakers,
+      recordingDate: recordingDate || undefined,
+    },
+    segments,
   };
 
   return (
@@ -240,6 +219,18 @@ export default function UploadPage() {
                 Upload
               </span>
             </nav>
+            {/* Language Select */}
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              disabled={status !== 'idle'}
+              className="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 border-0 rounded-lg text-sm text-zinc-700 dark:text-zinc-300 focus:ring-2 focus:ring-zinc-500 disabled:opacity-50"
+            >
+              <option value="ko">한국어</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="zh">中文</option>
+            </select>
             <UserMenu />
           </div>
         </div>
@@ -249,7 +240,7 @@ export default function UploadPage() {
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
           {/* Upload Area */}
-          {status === 'idle' && (
+          {status === 'idle' && !selectedFile && (
             <div
               onDrop={handleDrop}
               onDragOver={handleDragOver}
@@ -303,7 +294,7 @@ export default function UploadPage() {
           )}
 
           {/* Progress */}
-          {(status === 'uploading' || status === 'transcribing' || status === 'translating') && (
+          {(status === 'uploading' || status === 'transcribing') && (
             <div className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-lg">
               <div className="flex items-center gap-4 mb-4">
                 <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
@@ -313,11 +304,10 @@ export default function UploadPage() {
                   <p className="font-medium text-zinc-900 dark:text-white">
                     {status === 'uploading' && '업로드 중...'}
                     {status === 'transcribing' && '트랜스크립션 처리 중...'}
-                    {status === 'translating' && '번역 중...'}
                   </p>
                   <p className="text-sm text-zinc-500">
                     {status === 'uploading' && `${uploadProgress}%`}
-                    {(status === 'transcribing' || status === 'translating') && transcribeProgress}
+                    {status === 'transcribing' && transcribeProgress}
                   </p>
                 </div>
               </div>
@@ -351,10 +341,10 @@ export default function UploadPage() {
             </div>
           )}
 
-          {/* Results */}
-          {status === 'complete' && result && (
-            <div className="space-y-4">
-              {/* Metadata */}
+          {/* Results - TranscriptView */}
+          {status === 'complete' && segments.length > 0 && (
+            <>
+              {/* Success Message */}
               <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -362,7 +352,7 @@ export default function UploadPage() {
                     <div>
                       <p className="font-medium text-green-700 dark:text-green-400">트랜스크립션 완료</p>
                       <p className="text-sm text-green-600 dark:text-green-300">
-                        {formatDuration(result.metadata.duration)} · {result.segments.length} 세그먼트 · 감지된 언어: {result.metadata.detectedLanguage}
+                        {segments.length} 세그먼트
                       </p>
                     </div>
                   </div>
@@ -375,60 +365,19 @@ export default function UploadPage() {
                 </div>
               </div>
 
-              {/* Transcript */}
-              <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-lg overflow-hidden">
-                <div className="flex border-b border-zinc-200 dark:border-zinc-700">
-                  <div className="flex-1 px-4 py-3 border-r border-zinc-200 dark:border-zinc-700">
-                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
-                      <span>🇺🇸</span> English
-                    </h2>
-                  </div>
-                  <div className="flex-1 px-4 py-3">
-                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
-                      <span>🇰🇷</span> 한국어
-                    </h2>
-                  </div>
-                </div>
-                <div className="max-h-[500px] overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {translatedSegments.map((segment, index) => {
-                    const isKorean = segment.detectedLanguage === 'ko';
-                    const englishText = isKorean ? segment.translatedText : segment.text;
-                    const koreanText = isKorean ? segment.text : segment.translatedText;
-
-                    return (
-                      <div key={index} className="flex">
-                        <div className="flex-1 px-4 py-3 border-r border-zinc-100 dark:border-zinc-800">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
-                              {segment.speaker}
-                            </span>
-                            <span className="text-xs text-zinc-400 font-mono">
-                              {formatDuration(segment.start)}
-                            </span>
-                          </div>
-                          <p className={`text-zinc-800 dark:text-zinc-200 ${!isKorean ? 'font-semibold' : 'text-zinc-600 dark:text-zinc-400'}`}>
-                            {englishText || ''}
-                          </p>
-                        </div>
-                        <div className="flex-1 px-4 py-3">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
-                              {segment.speaker}
-                            </span>
-                            <span className="text-xs text-zinc-400 font-mono">
-                              {formatDuration(segment.start)}
-                            </span>
-                          </div>
-                          <p className={`text-zinc-800 dark:text-zinc-200 ${isKorean ? 'font-semibold' : 'text-zinc-600 dark:text-zinc-400'}`}>
-                            {koreanText || ''}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              {/* Transcript View */}
+              <div className="h-[400px] md:h-[500px]">
+                <TranscriptView
+                  segments={segments}
+                  interimSegment={null}
+                  isRecording={false}
+                  recordingDate={recordingDate}
+                />
               </div>
-            </div>
+
+              {/* Export Panel */}
+              <ExportPanel audioBlob={null} transcriptData={transcriptData} />
+            </>
           )}
 
           {/* Instructions */}
@@ -440,7 +389,7 @@ export default function UploadPage() {
               <ul className="list-disc list-inside space-y-1">
                 <li>음성 파일을 드래그앤드롭 또는 클릭하여 선택</li>
                 <li>FLAC, AAC, M4A, MP3, WAV 파일 지원</li>
-                <li>영어/한국어 자동 감지 및 번역</li>
+                <li>상단에서 트랜스크립션 언어 선택</li>
                 <li>화자 구분 (Speaker Diarization) 지원</li>
               </ul>
             </div>
